@@ -1,0 +1,9 @@
+Old-Mans-Maps-Assets/
+├── maps/
+│   └── SPLIT/
+│       ├── preview.jpg
+│       └── screenshot-01.jpg
+│
+└── monuments/
+    └── custom-monument/
+        └── preview.jpg
