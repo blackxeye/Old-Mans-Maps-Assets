@@ -1,0 +1,159 @@
+name: Rust Map Showcase Discord Notifications
+
+on:
+  push:
+    paths:
+      - "showcase/maps/**/*.yml"
+      - "showcase/maps/*.yml"
+      - "showcase/monuments/**/*.yml"
+      - "showcase/monuments/*.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publish-showcase:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Publish showcase entries to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_SHOWCASE_WEBHOOK }}
+          AVATAR_URL: https://cdn.discordapp.com/attachments/859175538537791559/1581300294703255592/omr_logo.png?ex=6b1e9c29&is=6b1d4aa9&hm=8264297588853e3169ace0cdee42809d1719b0d9f9c4fc85dbf0b017ba08625c&
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$DISCORD_WEBHOOK" ]]; then
+            echo "Discord webhook secret is missing."
+            exit 1
+          fi
+
+          FILES=$(git diff --name-only --diff-filter=AM HEAD^ HEAD -- showcase/)
+
+          if [[ -z "$FILES" ]]; then
+            echo "No showcase files found."
+            exit 0
+          fi
+
+          while IFS= read -r FILE; do
+            [[ -z "$FILE" ]] && continue
+            [[ ! -f "$FILE" ]] && continue
+
+            DATA=$(ruby -r yaml -r json -e '
+              data = YAML.safe_load(
+                File.read(ARGV[0]),
+                permitted_classes: [],
+                permitted_symbols: [],
+                aliases: false
+              )
+              abort "YAML file must contain an object." unless data.is_a?(Hash)
+              puts JSON.generate(data)
+            ' "$FILE")
+
+            NAME=$(echo "$DATA" | jq -r '.name // "Unnamed"')
+            CATEGORY=$(echo "$DATA" | jq -r '.category // "Custom Rust Content"')
+            DESCRIPTION=$(echo "$DATA" | jq -r '.description // "No description provided."')
+            SIZE=$(echo "$DATA" | jq -r '.size // "Not specified"')
+            CREATED_BY=$(echo "$DATA" | jq -r '.created_by // "Not specified"')
+            DOWNLOAD=$(echo "$DATA" | jq -r '.download_url // empty')
+            IMAGE=$(echo "$DATA" | jq -r '.image_url // empty')
+
+            FEATURES=$(echo "$DATA" | jq -r '
+              (.features // []) |
+              if length > 0 then
+                map("• " + tostring) | join("\n")
+              else
+                "Not specified"
+              end
+            ')
+
+            if [[ "$FILE" == showcase/maps/* ]]; then
+              COLOR=3447003
+              TYPE="🗺️ Custom Rust Map"
+            else
+              COLOR=10181046
+              TYPE="🏗️ Custom Rust Monument"
+            fi
+
+            if [[ -n "$DOWNLOAD" ]]; then
+              DOWNLOAD_FIELD="[Download / View]($DOWNLOAD)"
+            else
+              DOWNLOAD_FIELD="Not provided"
+            fi
+
+            PAYLOAD=$(jq -n \
+              --arg username "Old Mans Maps" \
+              --arg avatar "$AVATAR_URL" \
+              --arg title "$NAME" \
+              --arg description "$DESCRIPTION" \
+              --arg category "$CATEGORY" \
+              --arg size "$SIZE" \
+              --arg features "$FEATURES" \
+              --arg download "$DOWNLOAD_FIELD" \
+              --arg image "$IMAGE" \
+              --arg type "$TYPE" \
+              --arg creator "$CREATED_BY" \
+              --argjson color "$COLOR" \
+              '{
+                username: $username,
+                avatar_url: $avatar,
+                embeds: [{
+                  title: $title,
+                  description: $description,
+                  color: $color,
+                  fields: [
+                    {
+                      name: "Type",
+                      value: $type,
+                      inline: true
+                    },
+                    {
+                      name: "Category",
+                      value: $category,
+                      inline: true
+                    },
+                    {
+                      name: "Size",
+                      value: $size,
+                      inline: true
+                    },
+                    {
+                      name: "Created by",
+                      value: $creator,
+                      inline: true
+                    },
+                    {
+                      name: "Features",
+                      value: $features,
+                      inline: false
+                    },
+                    {
+                      name: "Download",
+                      value: $download,
+                      inline: false
+                    }
+                  ],
+                  footer: {
+                    text: "Old Mans Maps | Map & Monument Showcase"
+                  }
+                }]
+              }
+              | if $image != "" then
+                  .embeds[0].image = {url: $image}
+                else .
+                end
+              ')
+
+            curl --fail --silent --show-error \
+              -H "Content-Type: application/json" \
+              -d "$PAYLOAD" \
+              "$DISCORD_WEBHOOK"
+
+            echo "Successfully published: $NAME"
+
+          done <<< "$FILES"
