@@ -5,10 +5,11 @@ size: "4500 x 4500"
 created_by: "black.eye"
 
 features:
-  - "Custom terrain and landscape"
+  - "Custom island layout"
+  - "Detailed terrain and landscape"
   - "Custom monuments"
-  - "Detailed road network"
-  - "Unique island layout"
+  - "Unique road network"
+  - "Multiple biomes"
 
 download_url: "https://codefling.com/maps/split?tab=details"
 image_url: ""
