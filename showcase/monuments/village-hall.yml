@@ -1,11 +1,14 @@
 name: "Village Hall"
 category: "Custom Monument"
 description: "A custom Village Hall monument for Rust."
+size: "Custom Monument"
 created_by: "black.eye"
 
 features:
-  - "Custom monument"
-  - "Designed for Rust maps"
+  - "Custom monument design"
+  - "Detailed interior and exterior"
+  - "Ready for custom Rust maps"
 
 download_url: "https://codefling.com/monuments/village-hall"
 image_url: ""
+
